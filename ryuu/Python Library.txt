@@ -1,0 +1,6 @@
+PIP: python -m pip install --upgrade pip
+
+Other Libraries: pip install tensorflow numpy pandas matplotlib scikit-learn 
+
+
+

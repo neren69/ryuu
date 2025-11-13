@@ -1,0 +1,61 @@
+import random
+
+# Calculate heuristic: number of attacking pairs
+def heuristic(state):
+    h = 0
+    n = len(state)
+    for i in range(n):
+        for j in range(i+1, n):
+            # Same row
+            if state[i] == state[j]:
+                h += 1
+            # Same diagonal
+            if abs(state[i] - state[j]) == abs(i - j):
+                h += 1
+    return h
+
+# Hill Climbing for N-Queens
+def hill_climbing_n_queen(n, max_steps=1000):
+    # Random initial state (one queen per column)
+    state = [random.randint(0, n-1) for _ in range(n)]
+
+    for step in range(max_steps):
+        h = heuristic(state)
+        if h == 0:
+            print(f"Solution found at step {step}!")
+            return state
+        
+        # Generate all neighbors (move one queen in its column)
+        neighbors = []
+        for col in range(n):
+            for row in range(n):
+                if row != state[col]:
+                    neighbor = state.copy()
+                    neighbor[col] = row
+                    neighbors.append(neighbor)
+        
+        # Select neighbor with minimum heuristic
+        next_state = min(neighbors, key=heuristic)
+        h_next = heuristic(next_state)
+
+        if h_next >= h:
+            # Local minimum reached, restart
+            state = [random.randint(0, n-1) for _ in range(n)]
+        else:
+            state = next_state
+
+    print("No solution found within max steps.")
+    return state
+
+# Run the algorithm
+N = 8
+solution = hill_climbing_n_queen(N)
+print("\nBoard Solution:")
+for row in range(N):
+    line = ""
+    for col in range(N):
+        if solution[col] == row:
+            line += "Q "
+        else:
+            line += ". "
+    print(line)

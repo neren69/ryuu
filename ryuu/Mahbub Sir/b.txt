@@ -1,0 +1,187 @@
+# --- SECTION 1: Setup & Library Imports ---
+# Core Libraries for Deep Learning (TensorFlow/Keras)
+import numpy as np
+import tensorflow as tf
+from tensorflow.keras.models import Sequential, load_model
+from tensorflow.keras.layers import Dense, Conv1D, MaxPooling1D, Flatten
+from tensorflow.keras.callbacks import EarlyStopping
+
+# Libraries for Data Science (Loading, Preprocessing, and Evaluation)
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import confusion_matrix, classification_report, accuracy_score
+import pandas as pd
+import matplotlib.pyplot as plt
+
+print("Libraries loaded successfully.")
+
+
+
+# --- SECTION 2: Data Loading & Exploration (EDA) ---
+
+# 1. Load the dataset (Built-in via scikit-learn)
+data = load_breast_cancer()
+X = data.data  
+y = data.target 
+
+# 2. Create a Pandas DataFrame for Inspection
+df = pd.DataFrame(data.data, columns=data.feature_names)
+df['Diagnosis'] = y
+
+print("--- 1. Feature Names and Data Structure ---")
+# Renaming target for human-readable output
+df['Diagnosis_Name'] = df['Diagnosis'].apply(lambda x: 'Malignant' if x == 1 else 'Benign')
+print(df.head())
+print("-" * 50)
+
+# 3. Target Distribution Check
+print("--- 2. Target Distribution ---")
+print(df['Diagnosis_Name'].value_counts())
+print("-" * 50)
+
+
+
+# --- SECTION 3: Data Preprocessing & Reshaping ---
+
+# 4. Split Data into Training and Testing Sets
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, 
+    test_size=0.2, 
+    random_state=42 
+)
+
+# 5. Scale the Data (Standardization)
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+# 6. Reshape Data for 1D CNN (Crucial Step: Add the 'channel' dimension of 1)
+# New shape: (samples, features, 1)
+X_train = X_train.reshape(X_train.shape[0], X_train.shape[1], 1)
+X_test = X_test.reshape(X_test.shape[0], X_test.shape[1], 1)
+
+print(f"Final X_train shape for CNN: {X_train.shape}")
+
+
+
+# --- SECTION 4: Model Definition (1D CNN Architecture) ---
+
+model_cnn = Sequential()
+
+# 7. Conv1D Layer: Learns local patterns (3-feature window)
+model_cnn.add(Conv1D(
+    filters=32,            
+    kernel_size=3,         
+    activation='relu',     
+    input_shape=(X_train.shape[1], 1)
+))
+
+# 8. Pooling Layer: Reduces feature dimensionality
+model_cnn.add(MaxPooling1D(pool_size=2))
+
+# 9. Flatten Layer: Converts 3D data to 1D for Dense layers
+model_cnn.add(Flatten())
+
+# 10. Dense Layers: Standard ANN for final non-linear classification
+model_cnn.add(Dense(units=10, activation='relu'))
+
+# 11. Output Layer: Single neuron with sigmoid for binary output (0 or 1)
+model_cnn.add(Dense(units=1, activation='sigmoid'))
+
+model_cnn.summary()
+
+
+
+# --- SECTION 5: Compilation & Training with Early Stopping ---
+
+# 12. Define the Early Stopping Callback
+early_stopping = EarlyStopping(
+    monitor='val_loss', 
+    patience=10,        
+    restore_best_weights=True 
+)
+
+# 13. Compile the Model
+model_cnn.compile(
+    optimizer='adam',                   
+    loss='binary_crossentropy',         
+    metrics=['accuracy']                
+)
+
+# 14. Train the Model
+print("\n--- Starting Training with Early Stopping ---")
+history = model_cnn.fit(
+    X_train, 
+    y_train, 
+    epochs=100,         
+    batch_size=32,      
+    verbose=1,          
+    validation_data=(X_test, y_test),
+    callbacks=[early_stopping] # Apply the EarlyStopping callback
+)
+print("--- Training Complete ---")
+
+
+
+# --- SECTION 6: Deep Evaluation (Confusion Matrix & Report) ---
+
+# 15. Make Predictions and Convert to Binary Classes
+y_pred_probs = model_cnn.predict(X_test)
+y_pred_classes = (y_pred_probs > 0.5).astype("int32")
+
+# 16. Generate the Confusion Matrix
+conf_matrix = confusion_matrix(y_test, y_pred_classes)
+
+print("\n--- Confusion Matrix ---")
+print("True Labels (rows) vs. Predicted Labels (cols):")
+print(conf_matrix)
+
+
+# 17. Generate Detailed Classification Report
+print("\n--- Detailed Classification Report (Precision, Recall, F1-Score) ---")
+print(classification_report(y_test, y_pred_classes, target_names=['Benign (0)', 'Malignant (1)']))
+
+# 18. Final Accuracy Report
+final_accuracy = accuracy_score(y_test, y_pred_classes)
+print(f"\nTest Data Final Accuracy: {final_accuracy * 100:.2f}%")
+
+
+
+# --- SECTION 7: Visualization & Model Saving ---
+
+# 19. Plot the Training History
+plt.figure(figsize=(12, 5))
+
+# Plot Accuracy
+plt.subplot(1, 2, 1)
+plt.plot(history.history['accuracy'], label='Train Accuracy')
+plt.plot(history.history['val_accuracy'], label='Validation/Test Accuracy')
+plt.title('Model Accuracy vs. Epochs')
+plt.ylabel('Accuracy')
+plt.xlabel('Epoch')
+plt.legend(loc='lower right')
+plt.grid(True)
+
+
+# Plot Loss
+plt.subplot(1, 2, 2)
+plt.plot(history.history['loss'], label='Train Loss')
+plt.plot(history.history['val_loss'], label='Validation/Test Loss')
+plt.title('Model Loss vs. Epochs')
+plt.ylabel('Loss')
+plt.xlabel('Epoch')
+plt.legend(loc='upper right')
+plt.grid(True)
+
+plt.show()
+
+# 20. Save the Model
+model_cnn.save('breast_cancer_1d_cnn_final_model.h5')
+print("\nModel saved successfully as 'breast_cancer_1d_cnn_final_model.h5'")
+
+
+
+
+
+

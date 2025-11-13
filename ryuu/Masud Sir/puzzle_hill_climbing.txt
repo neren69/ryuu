@@ -1,0 +1,70 @@
+import copy
+
+# Goal state
+goal_state = [[1,2,3],
+              [4,5,6],
+              [7,8,0]]  # 0 = empty tile
+
+# Heuristic: Number of misplaced tiles
+def heuristic(state):
+    misplaced = 0
+    for i in range(3):
+        for j in range(3):
+            if state[i][j] != 0 and state[i][j] != goal_state[i][j]:
+                misplaced += 1
+    return misplaced
+
+# Find empty tile position
+def find_zero(state):
+    for i in range(3):
+        for j in range(3):
+            if state[i][j] == 0:
+                return i, j
+
+# Generate neighbors by moving empty tile
+def get_neighbors(state):
+    neighbors = []
+    x, y = find_zero(state)
+    directions = [(-1,0),(1,0),(0,-1),(0,1)]  # up, down, left, right
+
+    for dx, dy in directions:
+        nx, ny = x+dx, y+dy
+        if 0 <= nx < 3 and 0 <= ny < 3:
+            new_state = copy.deepcopy(state)
+            # Swap empty tile with neighbor
+            new_state[x][y], new_state[nx][ny] = new_state[nx][ny], new_state[x][y]
+            neighbors.append(new_state)
+    return neighbors
+
+# Hill Climbing algorithm
+def hill_climbing(state, max_steps=1000):
+    current = state
+    for step in range(max_steps):
+        h_current = heuristic(current)
+        if h_current == 0:
+            print(f"Goal reached in {step} steps!")
+            return current
+
+        neighbors = get_neighbors(current)
+        # Select neighbor with lowest heuristic
+        next_state = min(neighbors, key=heuristic)
+        h_next = heuristic(next_state)
+
+        if h_next >= h_current:
+            print("Stuck in local maximum, cannot improve further.")
+            return current  # cannot improve
+        current = next_state
+        print(f"Step {step+1}: Heuristic = {h_next}")
+    
+    return current
+
+# Example initial state
+initial_state = [[1,2,3],
+                 [4,5,6],
+                 [0,7,8]]
+
+# Run the algorithm
+final_state = hill_climbing(initial_state)
+print("\nFinal State:")
+for row in final_state:
+    print(row)
